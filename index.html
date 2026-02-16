@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Food Gang's Shoom Shoom Race</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Press+Start+2P&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            color: white;
+            font-family: 'Press Start 2P', Arial;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 500px;
+            margin: 0 auto;
+            background: #111;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-panel {
+            position: absolute;
+            top: 15px;
+            left: 10px;
+            right: 10px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            z-index: 50;
+        }
+
+        .glass-card {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            padding: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            min-width: 80px;
+        }
+
+        .stat-label { font-size: 7px; color: #888; margin-bottom: 2px; }
+        .stat-value { font-size: 10px; color: #fff; }
+
+        #powerup-notif {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 14px;
+            text-align: center;
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 60;
+            pointer-events: none;
+        }
+
+        .center-timer-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 45;
+            text-align: center;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .timer-pill {
+            display: none;
+            padding: 10px 20px;
+            border-radius: 12px;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { opacity: 0.8; transform: scale(1); }
+            to { opacity: 1; transform: scale(1.05); }
+        }
+
+        #nitro-timer-ui {
+            background: rgba(0, 255, 255, 0.15);
+            border: 2px solid #00ffff;
+            box-shadow: 0 0 15px #00ffff;
+        }
+
+        #boom-timer-ui {
+            background: rgba(255, 0, 255, 0.15);
+            border: 2px solid #ff00ff;
+            box-shadow: 0 0 15px #ff00ff;
+        }
+
+        .timer-val { font-size: 24px; display: block; }
+        .timer-lbl { font-size: 8px; }
+
+        #menu-overlay {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            text-align: center;
+        }
+
+        .game-title {
+            font-family: 'Black Ops One', cursive;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(#ffdf00, #ff4500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-start {
+            background: #ff4500;
+            padding: 15px 30px;
+            border-radius: 50px;
+            border: 3px solid #fff;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 20px;
+            pointer-events: auto;
+        }
+
+        .control-pad {
+            position: absolute;
+            bottom: 30px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            z-index: 50;
+            pointer-events: none; 
+        }
+
+        .game-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            color: white;
+            backdrop-filter: blur(4px);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .game-btn:active {
+            transform: scale(0.9);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #bazooka-flash {
+            position: absolute;
+            inset: 0;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 40;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="ui-panel">
+            <div class="glass-card">
+                <div class="stat-label">LIFE</div>
+                <div id="lives-display" class="stat-value">❤️❤️❤️❤️❤️</div>
+            </div>
+            <div class="glass-card text-center">
+                <div class="stat-label">RUN</div>
+                <div class="stat-value"><span id="dist-display">0</span> KM</div>
+            </div>
+            <div class="glass-card text-right">
+                <div class="stat-label">BEST</div>
+                <div id="best-display" class="stat-value">0</div>
+            </div>
+        </div>
+
+        <div id="powerup-notif">POWER UP!</div>
+
+        <div class="center-timer-container">
+            <div id="nitro-timer-ui" class="timer-pill">
+                <span id="nitro-seconds" class="timer-val">7.0s</span>
+                <span class="timer-lbl">NITRO BOOST</span>
+            </div>
+            <div id="boom-timer-ui" class="timer-pill">
+                <span id="boom-seconds" class="timer-val">7.0s</span>
+                <span class="timer-lbl">AUTO-BOOM</span>
+            </div>
+        </div>
+
+        <div id="bazooka-flash"></div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="control-pad">
+            <div class="game-btn" id="ctrl-left">⬅️</div>
+            <div class="game-btn" id="ctrl-right">➡️</div>
+        </div>
+
+        <div id="menu-overlay">
+            <h1 class="game-title">FOOD GANG<br>SHOOM SHOOM RACE</h1>
+            <p class="text-[8px] text-gray-400">DODGE THE OBSTACLES</p>
+            <p class="text-[8px] text-gray-500 mt-2">CLICK/TAP LEFT OR RIGHT SIDES</p>
+            <button class="btn-start" id="start-btn">START RACE</button>
+            <footer style='margin-top:20px; font-size:8px; opacity:0.5;' class='text-gray-100'>@copyright 2026 | Food Gang | co-creator: Ronald </footer>
+        </div>
+        
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('start-btn');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const livesDisplay = document.getElementById('lives-display');
+        const distDisplay = document.getElementById('dist-display');
+        const bestDisplay = document.getElementById('best-display');
+        
+        const nitroUI = document.getElementById('nitro-timer-ui');
+        const nitroSeconds = document.getElementById('nitro-seconds');
+        const boomUI = document.getElementById('boom-timer-ui');
+        const boomSeconds = document.getElementById('boom-seconds');
+        
+        const powerNotif = document.getElementById('powerup-notif');
+        const flashOverlay = document.getElementById('bazooka-flash');
+
+        let gameState = 'MENU';
+        let lives = 5;
+        let distance = 0;
+        let worldSpeed = 6;
+        let currentLane = 1;
+        let playerX = 0;
+        let targetX = 0;
+        let objects = [];
+        let particles = [];
+        let nitroTimer = 0;
+        let boomTimer = 0;
+        let frameCount = 0;
+        let highScore = localStorage.getItem('shoom_high_score_td') || 0;
+        
+        const POWERUP_DURATION = 420; 
+
+        bestDisplay.innerText = Math.floor(highScore);
+
+        function resize() {
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+            targetX = playerX = getLaneX(currentLane);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function getLaneX(lane) {
+            const laneWidth = canvas.width / 3;
+            return (lane * laneWidth) + (laneWidth / 2);
+        }
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        let bgmInterval = null;
+        function playBGM() {
+            if (bgmInterval) clearInterval(bgmInterval);
+            const notes = [261.63, 293.66, 329.63, 349.23, 392.00, 349.23, 329.63, 293.66];
+            let step = 0;
+            bgmInterval = setInterval(() => {
+                if (gameState !== 'PLAYING') return;
+                const freq = notes[step % notes.length];
+                playTone(freq / 2, 'square', 0.1, 0.02);
+                step++;
+            }, 150);
+        }
+
+        function playTone(freq, type, duration, vol = 0.05) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function playMoveSound() {
+            playTone(440, 'sine', 0.05, 0.02);
+            setTimeout(() => playTone(880, 'sine', 0.05, 0.02), 30);
+        }
+
+        function playPowerupSound() {
+            playTone(523.25, 'triangle', 0.1, 0.1);
+            setTimeout(() => playTone(659.25, 'triangle', 0.1, 0.1), 80);
+            setTimeout(() => playTone(783.99, 'triangle', 0.2, 0.1), 160);
+        }
+
+        function playHitSound() {
+            playTone(60, 'sawtooth', 0.3, 0.15);
+            playTone(40, 'square', 0.3, 0.1);
+        }
+
+        function playMissileSound() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.15);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.15);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.15);
+        }
+
+        function notify(text, color) {
+            powerNotif.innerText = text;
+            powerNotif.style.color = color;
+            powerNotif.style.opacity = '1';
+            setTimeout(() => powerNotif.style.opacity = '0', 1000);
+        }
+
+        function drawLightning(x, y, color = '#00ffff') {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = color;
+            ctx.beginPath();
+            let curX = x;
+            let curY = y;
+            for(let i=0; i<5; i++) {
+                const nextX = curX + (Math.random() * 40 - 20);
+                const nextY = curY + (Math.random() * 40 - 20);
+                ctx.lineTo(nextX, nextY);
+                curX = nextX;
+                curY = nextY;
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        class Runner {
+            constructor(type, lane, y = -100) {
+                this.type = type;
+                this.lane = lane;
+                this.x = getLaneX(lane);
+                this.y = y;
+                this.anim = 0;
+                this.skin = ['#ffdbac', '#f1c27d'][Math.floor(Math.random()*2)];
+                this.color = ['#3498db', '#9b59b6', '#2ecc71'][Math.floor(Math.random()*3)];
+                this.cheerText = "";
+                this.cheerTimer = 0;
+                this.sideOffset = (Math.random() > 0.5 ? 45 : -45); 
+                this.separationForce = 0; // New: separation horizontal force
+                
+                if (this.type === 'CHASER') {
+                    const variants = ['DOG', 'POLICE', 'REDHEAD', 'BLONDE', 'BK', 'V', 'UN'];
+                    this.variant = variants[Math.floor(Math.random() * variants.length)];
+                    this.y = canvas.height + 150;
+                    this.state = 'CHASING'; 
+                    this.internalTimer = 0;
+                    this.giantTimer = 0;
+                    
+                    if (this.variant === 'REDHEAD') this.name = 'RED';
+                    else if (this.variant === 'BLONDE') this.name = '-';
+                    else if (this.variant === 'DOG') this.name = 'DAS';
+                    else if (this.variant === 'POLICE') this.name = 'POLICE';
+                    else if (this.variant === 'BK') this.name = 'BK';
+                    else if (this.variant === 'V') this.name = 'V';
+                    else if (this.variant === 'UN') {
+                        this.name = 'UN';
+                        this.lane = Math.random() > 0.5 ? 0 : 2;
+                        this.x = getLaneX(this.lane);
+                    }
+                    else this.name = this.variant;
+                }
+
+                if (this.type === 'JIM') {
+                    this.y = canvas.height + 200;
+                    this.variant = 'JIM';
+                    this.name = 'JIM';
+                    this.state = 'CHILLING';
+                    this.internalTimer = 300;
+                }
+            }
+
+            draw(isPlayer = false) {
+                const drawY = isPlayer ? canvas.height - 150 : this.y;
+                const drawX = (isPlayer ? playerX : this.x) + this.separationForce;
+                const speedMult = (isPlayer && nitroTimer > 0) ? 2.5 : 1;
+                
+                let animSpeed = 1;
+                if (this.type === 'JIM' && this.state === 'SHOOOM') animSpeed = 3;
+                else if (this.type === 'CHASER') animSpeed = 1.8;
+                else animSpeed = speedMult;
+                
+                this.anim += 0.2 * animSpeed;
+                
+                const legSwing = Math.sin(this.anim) * 12;
+                const armSwing = Math.cos(this.anim) * 15;
+
+                const isPowerup = ['NITRO', 'BAZOOKA', 'LIFE'].includes(this.type);
+                if (isPowerup) {
+                    ctx.save();
+                    const glowColor = this.type === 'NITRO' ? '#00ffff' : (this.type === 'BAZOOKA' ? '#ff00ff' : '#ff0000');
+                    ctx.shadowBlur = 15 + Math.sin(frameCount * 0.1) * 5;
+                    ctx.shadowColor = glowColor;
+                }
+
+                if (isPlayer && nitroTimer > 0) {
+                    if (frameCount % 3 === 0) drawLightning(drawX + (Math.random()*40-20), drawY + (Math.random()*40-20), '#00ffff');
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(0, 255, 255, ${0.4 + Math.sin(frameCount * 0.2) * 0.2})`;
+                    ctx.lineWidth = 3;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = '#00ffff';
+                    ctx.beginPath();
+                    ctx.arc(drawX, drawY - 5, 45, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (this.type === 'JIM' && this.state === 'SHOOOM') {
+                    if (frameCount % 3 === 0) drawLightning(drawX + (Math.random()*40-20), drawY + (Math.random()*40-20), '#ff8c00');
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(255, 140, 0, 0.5)`;
+                    ctx.lineWidth = 3;
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ff8c00';
+                    ctx.beginPath();
+                    ctx.arc(drawX, drawY - 5, 50, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (this.type === 'CHASER' && this.variant === 'BLONDE' && this.state === 'CHASING' && frameCount % 6 === 0) {
+                    particles.push({
+                        x: drawX + (Math.random() * 40 - 20),
+                        y: drawY - 40,
+                        vx: Math.random() * 1.5 - 0.75,
+                        vy: -2,
+                        life: 1,
+                        type: 'HEART'
+                    });
+                }
+
+                if (this.type === 'JIM') {
+                    ctx.save();
+                    const bubbleX = drawX;
+                    const bubbleY = drawY - 65;
+                    ctx.fillStyle = "white";
+                    ctx.strokeStyle = "black";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(bubbleX - 50, bubbleY - 15, 100, 22, 6);
+                    ctx.fill(); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(bubbleX - 5, bubbleY + 7);
+                    ctx.lineTo(bubbleX, bubbleY + 15);
+                    ctx.lineTo(bubbleX + 5, bubbleY + 7);
+                    ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = "black";
+                    ctx.font = "bold 8px Arial";
+                    ctx.textAlign = "center";
+                    ctx.fillText("Run faaaather!", bubbleX, bubbleY);
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(drawX, drawY);
+
+                if (this.type === 'CHASER' && this.variant === 'UN' && this.giantTimer > 0) {
+                    ctx.scale(2.5, 2.5);
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ffdbac';
+                }
+
+                if (this.type === 'NITRO' || this.type === 'BAZOOKA' || this.type === 'LIFE') {
+                    ctx.font = '30px Arial';
+                    ctx.textAlign = 'center';
+                    let emoji = '⚡';
+                    if(this.type === 'BAZOOKA') emoji = '🚀';
+                    if(this.type === 'LIFE') emoji = '❤️';
+                    ctx.fillText(emoji, 0, 10);
+                } else if (this.type === 'CONE') {
+                    ctx.fillStyle = '#ff6600';
+                    ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(15,15); ctx.lineTo(-15,15); ctx.fill();
+                } else {
+                    if (this.variant === 'DOG') {
+                        ctx.fillStyle = '#8b4513';
+                        ctx.fillRect(-15, -5, 30, 15);
+                        ctx.fillRect(10, -12, 12, 12);
+                        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                        ctx.font = 'bold 6px Arial';
+                        ctx.fillText('DAS', 0, 5);
+                    } else {
+                        let bodyColor = this.color;
+                        let hairColor = '#000';
+                        let skinColor = this.skin;
+                        let pantColor = '#222';
+
+                        if (isPlayer) { bodyColor = '#fff'; hairColor = '#4b2e1e'; pantColor = '#5d4037'; }
+                        if (this.variant === 'BLONDE') { bodyColor = '#ff80bf'; hairColor = '#ffd700'; }
+                        if (this.variant === 'POLICE') { bodyColor = '#000080'; hairColor = '#000'; }
+                        if (this.variant === 'REDHEAD') { bodyColor = '#ff3333'; hairColor = '#ff4500'; }
+                        if (this.variant === 'BK') { bodyColor = '#9b59b6'; hairColor = '#000'; }
+                        if (this.variant === 'V') { bodyColor = '#2c3e50'; hairColor = '#1a1a1a'; skinColor = '#e0ac69'; }
+                        if (this.variant === 'UN') { bodyColor = this.giantTimer > 0 ? '#ffdbac' : '#555'; hairColor = '#fff'; skinColor = '#ffdbac'; }
+                        if (this.variant === 'JIM') { bodyColor = '#000'; hairColor = '#add8e6'; }
+
+                        ctx.fillStyle = pantColor;
+                        ctx.fillRect(-10, 10, 8, 8 + legSwing);
+                        ctx.fillRect(2, 10, 8, 8 - legSwing);
+                        ctx.fillStyle = bodyColor;
+                        ctx.fillRect(-12, -15, 24, 25);
+
+                        if (!isPlayer && (this.type === 'CHASER' || this.type === 'JIM')) {
+                            ctx.fillStyle = (this.variant === 'JIM' || this.variant === 'POLICE' || this.variant === 'REDHEAD' || this.variant === 'BK' || this.variant === 'V' || this.variant === 'UN') ? 'white' : 'black';
+                            ctx.font = 'bold 6px Arial';
+                            ctx.textAlign = 'center';
+                            if (this.giantTimer <= 0) ctx.fillText(this.name, 0, 0);
+                        } else if (isPlayer) {
+                            ctx.fillStyle = 'black';
+                            ctx.font = 'bold 6px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText('YOU', 0, 0);
+                        }
+
+                        ctx.fillStyle = skinColor;
+                        ctx.fillRect(-18, -10 + armSwing, 6, 12); 
+                        ctx.fillRect(12, -10 - armSwing, 6, 12);  
+                        ctx.fillStyle = skinColor;
+                        ctx.fillRect(-8, -28, 16, 14);
+
+                        ctx.fillStyle = hairColor;
+                        if (this.variant === 'BLONDE' || this.variant === 'BK') {
+                            ctx.fillRect(-10, -30, 20, 8);
+                            ctx.fillRect(-13, -25, 6, 28);
+                            ctx.fillRect(7, -25, 6, 28);
+                        } else if (this.variant === 'REDHEAD') {
+                            ctx.fillRect(-10, -32, 20, 10);
+                            ctx.fillRect(-14, -26, 8, 32);
+                            ctx.fillRect(6, -26, 8, 32); 
+                        } else if (this.variant === 'V' || this.variant === 'UN') {
+                            ctx.fillRect(-9, -34, 18, 10);
+                        } else {
+                            ctx.fillRect(-9, -32, 18, 6);
+                        }
+                    }
+
+                    if (this.type === 'CHASER') {
+                        if ((this.variant === 'BK' || this.variant === 'V' || this.variant === 'UN') && this.state === 'CHASING') {
+                            if (this.cheerTimer > 0) {
+                                ctx.save();
+                                ctx.fillStyle = "white";
+                                ctx.strokeStyle = "black";
+                                ctx.lineWidth = 1;
+                                ctx.beginPath();
+                                const bW = (this.variant === 'V' || this.variant === 'UN') ? 100 : 80;
+                                ctx.roundRect(-bW/2, -70, bW, 20, 5);
+                                ctx.fill(); ctx.stroke();
+                                ctx.fillStyle = "black";
+                                ctx.font = "bold 6px Arial";
+                                ctx.fillText(this.cheerText, 0, -57);
+                                ctx.restore();
+                            }
+                        } else if (this.giantTimer <= 0) {
+                            ctx.font = '16px Arial';
+                            ctx.textAlign = 'center';
+                            if (this.state === 'CHASING') ctx.fillText(this.variant === 'BLONDE' ? '💖' : '💢', 0, -45);
+                            else ctx.fillText('💦', 0, -45);
+                        }
+                    }
+                }
+                ctx.restore();
+                if(isPowerup) ctx.restore();
+            }
+        }
+
+        const player = new Runner('PLAYER', 1);
+
+        function move(dir) {
+            if (dir === 'left' && currentLane > 0) { currentLane--; playMoveSound(); }
+            if (dir === 'right' && currentLane < 2) { currentLane++; playMoveSound(); }
+            targetX = getLaneX(currentLane);
+        }
+
+        function triggerAutoFire() {
+            if (boomTimer <= 0) return;
+            playMissileSound();
+            flashOverlay.style.opacity = '0.15';
+            setTimeout(() => flashOverlay.style.opacity = '0', 30);
+            objects = objects.filter(obj => {
+                if (obj.lane === currentLane && obj.y > 0 && obj.y < canvas.height - 150) {
+                    for(let i=0; i<8; i++) particles.push({ x: obj.x, y: obj.y, vx: Math.random()*6-3, vy: Math.random()*6-3, life: 1, type: 'SPARK' });
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        const handleInputAtPosition = (clientX) => {
+            if (gameState !== 'PLAYING') return;
+            const screenWidth = window.innerWidth;
+            if (clientX < screenWidth / 2) {
+                move('left');
+            } else {
+                move('right');
+            }
+        };
+
+        window.addEventListener('mousedown', (e) => {
+            if (e.target.closest('#menu-overlay') || e.target.closest('.btn-start')) return;
+            handleInputAtPosition(e.clientX);
+        });
+
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('#menu-overlay') || e.target.closest('.btn-start')) return;
+            handleInputAtPosition(e.touches[0].clientX);
+        }, {passive: false});
+
+        ['ctrl-left', 'ctrl-right'].forEach(id => {
+            const btn = document.getElementById(id);
+            const dir = id === 'ctrl-left' ? 'left' : 'right';
+            const handleBtn = (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                move(dir);
+            };
+            btn.addEventListener('mousedown', handleBtn);
+            btn.addEventListener('touchstart', handleBtn, {passive: false});
+        });
+
+        window.onkeydown = (e) => {
+            if (e.key === 'ArrowLeft') move('left');
+            if (e.key === 'ArrowRight') move('right');
+        };
+
+        function reset() {
+            lives = 5; distance = 0; nitroTimer = 0; boomTimer = 0; objects = [];
+            gameState = 'PLAYING';
+            menuOverlay.style.display = 'none';
+            livesDisplay.innerText = "❤️❤️❤️❤️❤️";
+            playBGM();
+        }
+
+        function drawRoad() {
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#333';
+            ctx.setLineDash([40, 40]);
+            const speed = (nitroTimer > 0 ? worldSpeed * 2.5 : worldSpeed);
+            const offset = (frameCount * speed) % 80;
+            const lw = canvas.width / 3;
+            for(let i=1; i<3; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * lw, -80 + offset);
+                ctx.lineTo(i * lw, canvas.height);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+
+        function update() {
+            if (gameState !== 'PLAYING') return;
+            frameCount++;
+            const currentSpeed = nitroTimer > 0 ? worldSpeed * 2.5 : worldSpeed;
+            distance += currentSpeed / 500;
+            distDisplay.innerText = Math.floor(distance);
+            playerX += (targetX - playerX) * 0.2;
+
+            if (nitroTimer > 0) {
+                nitroTimer--;
+                nitroUI.style.display = 'block';
+                nitroSeconds.innerText = (nitroTimer / 60).toFixed(1) + "s";
+                if (nitroTimer === 0) nitroUI.style.display = 'none';
+            }
+            if (boomTimer > 0) {
+                boomTimer--;
+                boomUI.style.display = 'block';
+                boomSeconds.innerText = (boomTimer / 60).toFixed(1) + "s";
+                if(frameCount % 15 === 0) triggerAutoFire();
+                if (boomTimer === 0) boomUI.style.display = 'none';
+            }
+
+            if (frameCount % 40 === 0) {
+                const lane = Math.floor(Math.random()*3);
+                const r = Math.random();
+                let type = 'NPC';
+                if (r < 0.05) type = 'NITRO';
+                else if (r < 0.10) type = 'BAZOOKA';
+                else if (r < 0.12) type = 'LIFE';
+                else if (r < 0.22) type = 'CONE';
+                objects.push(new Runner(type, lane));
+            }
+            
+            if (frameCount % 300 === 0) objects.push(new Runner('CHASER', Math.floor(Math.random()*3)));
+            if (frameCount % 1000 === 0) objects.push(new Runner('JIM', Math.floor(Math.random()*3)));
+
+            // Separation logic: ensure characters don't stack
+            for (let i = 0; i < objects.length; i++) {
+                let obj1 = objects[i];
+                obj1.separationForce *= 0.8; // Dampen the force
+                
+                for (let j = i + 1; j < objects.length; j++) {
+                    let obj2 = objects[j];
+                    
+                    // Only care about characters/enemies, not cones/powerups
+                    if (obj1.type === 'CONE' || obj2.type === 'CONE') continue;
+
+                    const dx = obj1.x - obj2.x;
+                    const dy = obj1.y - obj2.y;
+                    const distSq = dx * dx + dy * dy;
+                    
+                    if (distSq < 1600) { // Approx 40px radius
+                        const pushForce = 2.5;
+                        if (dx > 0) {
+                            obj1.separationForce += pushForce;
+                            obj2.separationForce -= pushForce;
+                        } else {
+                            obj1.separationForce -= pushForce;
+                            obj2.separationForce += pushForce;
+                        }
+                    }
+                }
+            }
+
+            objects.forEach((obj, i) => {
+                const pY = canvas.height - 150;
+
+                if (obj.type === 'CHASER') {
+                    obj.internalTimer++;
+                    if (obj.state === 'CHASING') {
+                        const isBesideCharacter = ['JIM', 'RED', 'DAS', '-', 'POLICE'].includes(obj.name);
+                        
+                        if (isBesideCharacter && obj.lane === 1 && Math.abs(obj.y - pY) < 150) {
+                             obj.x += (playerX + obj.sideOffset - obj.x) * 0.06;
+                        } else if (obj.variant === 'BK' || obj.variant === 'V') {
+                            obj.x += (playerX + obj.sideOffset - obj.x) * 0.04;
+                        } else if (obj.variant === 'UN') {
+                            obj.x += (getLaneX(obj.lane) - obj.x) * 0.04;
+                            if (obj.giantTimer > 0) {
+                                obj.giantTimer--;
+                                obj.y -= (obj.giantTimer < 180 ? (currentSpeed + 3) : 2.6);
+                                objects.forEach((other, j) => {
+                                    if (other !== obj && other.lane === obj.lane && Math.abs(other.y - obj.y) < 150) {
+                                        if (['NPC', 'CONE'].includes(other.type)) {
+                                            for(let k=0; k<5; k++) particles.push({ x: other.x, y: other.y, vx: Math.random()*4-2, vy: Math.random()*4-2, life: 1, type: 'SPARK' });
+                                            objects.splice(j, 1);
+                                        }
+                                    }
+                                });
+                            } else {
+                                obj.y -= 2.6;
+                                if (frameCount % 600 === 0) {
+                                    obj.giantTimer = 540; 
+                                    obj.cheerText = "I'll help you buddy!";
+                                    obj.cheerTimer = 180;
+                                    playPowerupSound();
+                                }
+                            }
+                        } else {
+                            obj.x += (playerX - obj.x) * 0.04;
+                        }
+
+                        if (obj.variant !== 'UN' || obj.giantTimer <= 0) obj.y -= 2.6;
+
+                        if (obj.variant === 'BK' || obj.variant === 'V' || obj.variant === 'UN') {
+                            if (obj.cheerTimer > 0) obj.cheerTimer--;
+                            if (frameCount % 150 === 0 && obj.giantTimer <= 0) {
+                                if (obj.variant === 'BK') obj.cheerText = Math.random() > 0.5 ? "YOU CAN DO IT!" : "GO GO GO!";
+                                else if (obj.variant === 'V') obj.cheerText = "I'LL THROW YOU TO THE SEA!!!";
+                                else if (obj.variant === 'UN') obj.cheerText = "STAY IN THE LINES!";
+                                obj.cheerTimer = 90;
+                            }
+                        }
+
+                        if (obj.y < canvas.height - 85 && obj.giantTimer <= 0) obj.y = canvas.height - 85;
+                        if (obj.internalTimer > 350 && obj.giantTimer <= 0) { obj.state = 'TIRED'; obj.internalTimer = 0; }
+                    } else {
+                        obj.y += (currentSpeed + 2);
+                    }
+                } else if (obj.type === 'JIM') {
+                    if (obj.state === 'CHILLING') {
+                        if (obj.y > canvas.height - 120) obj.y -= 4;
+                        if (obj.lane === 1 && Math.abs(obj.y - pY) < 150) {
+                            obj.x += (playerX + obj.sideOffset - obj.x) * 0.08;
+                        }
+                        obj.internalTimer--;
+                        if (obj.internalTimer <= 0) { obj.state = 'SHOOOM'; notify("Shoom Shoom!", "#ff8c00"); }
+                    } else { obj.y -= (currentSpeed + 5); }
+                } else {
+                    obj.y += currentSpeed;
+                }
+                
+                // Collision checks with Player (using effective X)
+                const effectiveObjX = obj.x + obj.separationForce;
+                if (obj.type !== 'CHASER' && obj.type !== 'JIM' && Math.abs(obj.y - pY) < 40 && Math.abs(effectiveObjX - playerX) < 35) {
+                    if (obj.type === 'NITRO') { nitroTimer = POWERUP_DURATION; notify("FORCEFIELD!", "#0ff"); playPowerupSound(); objects.splice(i, 1); }
+                    else if (obj.type === 'BAZOOKA') { boomTimer = POWERUP_DURATION; notify("BOOM!", "#f0f"); playPowerupSound(); objects.splice(i, 1); }
+                    else if (obj.type === 'LIFE') { lives = Math.min(lives + 1, 5); livesDisplay.innerText = "❤️".repeat(lives); notify("EXTRA LIFE!", "#ff0000"); playPowerupSound(); objects.splice(i, 1); }
+                    else {
+                        if (nitroTimer > 0) {
+                            for(let j=0; j<8; j++) particles.push({ x: effectiveObjX, y: obj.y, vx: Math.random()*6-3, vy: Math.random()*6-3, life: 1, type: 'SPARK' });
+                            objects.splice(i, 1);
+                        } else {
+                            lives--;
+                            livesDisplay.innerText = "❤️".repeat(Math.max(0, lives));
+                            objects.splice(i, 1);
+                            playHitSound();
+                        }
+                    }
+                }
+                
+                if (lives <= 0 && gameState === 'PLAYING') {
+                    gameState = 'OVER';
+                    if (distance > highScore) { highScore = distance; localStorage.setItem('shoom_high_score_td', Math.floor(highScore)); }
+                    menuOverlay.style.display = 'flex';
+                    menuOverlay.innerHTML = `
+                        <h1 class="game-title">SHOOM SHOOM OVER</h1>
+                        <p class="text-[10px] mb-4">DISTANCE: ${Math.floor(distance)} KM</p>
+                        <p class="text-[8px] text-gray-400 mb-6">BEST: ${Math.floor(highScore)} KM</p>
+                        <button class="btn-start" onclick="location.reload()">RETRY</button>
+                    `;
+                }
+                if (obj.y > canvas.height + 300 || obj.y < -1200) objects.splice(i, 1);
+            });
+
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.015;
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+        }
+
+        function render() {
+            drawRoad();
+            particles.forEach(p => {
+                if (p.type === 'HEART') { ctx.font = `${12 + p.life * 8}px Arial`; ctx.globalAlpha = p.life; ctx.fillText('💖', p.x, p.y); ctx.globalAlpha = 1; }
+                else { ctx.fillStyle = `rgba(255, 69, 0, ${p.life})`; ctx.fillRect(p.x, p.y, 4, 4); }
+            });
+            objects.forEach(obj => obj.draw());
+            player.draw(true);
+            update();
+            requestAnimationFrame(render);
+        }
+
+        startBtn.onclick = reset;
+        render();
+    </script>
+</body>
+</html>
